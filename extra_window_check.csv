@@ -1,0 +1,5 @@
+order,N,cache_KB,complete_hit_rate,window_hit_rate
+ijk,128,4,0.493,0.492
+ijk,128,32,0.494,0.492
+ikj,128,4,0.958,0.957
+ikj,128,32,0.958,0.977

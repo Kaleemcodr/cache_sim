@@ -1,0 +1,15 @@
+trace,LRU,FIFO,RANDOM
+matmul_ijk_n32,0.49,0.431,0.739
+matmul_ijk_n64,0.434,0.434,0.488
+matmul_ikj_n32,0.956,0.95,0.949
+matmul_ikj_n64,0.957,0.942,0.944
+search_binary_n2000,0.6,0.538,0.557
+search_binary_n8000,0.45,0.399,0.402
+search_linear_n2000,0.876,0.876,0.878
+search_linear_n8000,0.875,0.875,0.875
+traversal_array_n16384,0.875,0.875,0.875
+traversal_array_n4096,0.875,0.875,0.875
+traversal_list-random_n16384,0.501,0.501,0.501
+traversal_list-random_n4096,0.504,0.504,0.504
+traversal_list-sequential_n16384,0.75,0.75,0.75
+traversal_list-sequential_n4096,0.75,0.75,0.75

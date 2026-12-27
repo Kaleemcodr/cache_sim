@@ -1,0 +1,15 @@
+trace,capacity_B,block_B,associativity,policy,hit_rate
+matmul_ijk_n32,8192,128,4-way,LRU,0.998558
+matmul_ijk_n64,8192,64,full,LRU,0.968023
+matmul_ikj_n32,8192,128,4-way,LRU,0.999034
+matmul_ikj_n64,8192,128,full,RANDOM,0.990465
+search_binary_n2000,8192,128,direct,none,0.968563
+search_binary_n8000,8192,128,full,LRU,0.755706
+search_linear_n2000,8192,128,direct,none,0.999697
+search_linear_n8000,8192,128,full,RANDOM,0.972785
+traversal_array_n16384,8192,128,full,RANDOM,0.968765
+traversal_array_n4096,8192,128,8-way,RANDOM,0.973267
+traversal_list-random_n16384,8192,128,4-way,FIFO,0.514153
+traversal_list-random_n4096,8192,128,direct,none,0.556763
+traversal_list-sequential_n16384,1024,128,direct,none,0.9375
+traversal_list-sequential_n4096,8192,128,full,RANDOM,0.937531

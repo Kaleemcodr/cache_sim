@@ -1,0 +1,5 @@
+# simulator + trace generation use only the Python standard library (Python 3.8+)
+# graphs/tables only:
+pandas
+matplotlib
+tabulate

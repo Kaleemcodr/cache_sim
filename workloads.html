@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cache Simulator Workloads</title>
+<style>
+:root{--navy:#14213d;--blue:#1f4fbf;--bg:#f0f3f9;--line:#e2e7f1;--text:#1c2536;--muted:#66708a;--red:#c4361f;--green:#13845a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,Arial,sans-serif}
+[hidden]{display:none!important}
+.wrap{max-width:1180px;margin:0 auto}
+.head{padding:4px 0 14px}.head h1{margin:0;font:700 25px Georgia,"Times New Roman",serif;color:var(--navy)}
+.head p{margin:2px 0 0;color:var(--muted)}
+main.wrap{margin:18px auto 28px;padding:0 16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px;box-shadow:var(--shadow)}
+h2{margin:0 0 12px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--navy2)}
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:14px}
+.pick{min-width:0;text-align:left;border:2px solid var(--line);background:#fff;border-radius:14px;padding:12px 14px;cursor:pointer;font:inherit;color:inherit;transition:border-color .15s}
+.pick:hover{border-color:#aebbd8}
+.pick.on{border-color:var(--navy);background:var(--accent-soft);box-shadow:inset 0 3px 0 var(--gold)}
+.pick b{display:block;font-size:15px}.pick span{color:var(--muted);font-size:12px}
+.pick i{display:block;font:700 12px Georgia,serif;font-style:normal;color:#8a6d25;letter-spacing:.08em;margin-bottom:4px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+label{display:block;font-size:12px;color:var(--muted);font-weight:600}
+select,input[type=file]{width:100%;padding:9px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;color:inherit}
+.go,.ghost{font:600 14px inherit;font-family:inherit;border-radius:10px;padding:10px 22px;cursor:pointer;text-decoration:none;display:inline-block;margin:0 8px 0 0}
+.go{border:0;color:#fff;background:var(--accent)}.go:hover:not(:disabled){background:#183f9b}
+.ghost{border:1px solid var(--line);background:#fff;color:var(--navy)}
+button:disabled{opacity:.5;cursor:wait}
+.hint{color:var(--muted);margin:0 0 12px}
+#status{margin:0 0 12px;font-weight:600;color:var(--muted)}#status.err,.err{color:var(--red)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:12px;padding:10px 14px}
+.kpi span{display:block;font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:700}
+.kpi b{font-size:24px}
+.kpi.g{border-left-color:var(--green)}.kpi.r{border-left-color:var(--red)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:16px;margin-bottom:16px}
+.two .card{margin:0}
+.win{border:2px solid var(--green)}
+.badge{background:var(--green);color:#fff;border-radius:20px;padding:2px 10px;font-size:11px;margin-left:8px}
+.big{font-size:38px;font-weight:700;line-height:1.2}
+.meter{height:12px;background:#e9edf5;border-radius:8px;overflow:hidden;margin:4px 0 12px}
+.meter i{display:block;height:100%;background:var(--accent)}
+.meter.r i{background:var(--red)}
+svg{width:100%;height:auto;display:block}
+.scroll{overflow:auto;max-height:320px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{background:#f4f6fb;position:sticky;top:0;color:var(--navy2)}
+.run-bar{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}.run-bar .hint{margin:0}
+#runOut:empty::after,#graphsOut:empty::after,#compareOut:empty::after{content:"No results yet. Choose the settings above, then press the button.";display:block;border:1px dashed #c3cbdc;border-radius:12px;padding:28px;text-align:center;color:var(--muted)}
+</style>
+<link rel="stylesheet" href="/theme.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="/"><span class="mark"><i></i><i></i><i></i><i></i></span><span><b>Cache Simulator</b><small>Computer Organization &amp; Assembly</small></span></a>
+  <nav><a href="/">Simulator</a><a href="#run" data-tab="run">Workloads</a><a href="#graphs" data-tab="graphs">Graphs</a><a href="#compare" data-tab="compare">Compare</a><a href="#traces" data-tab="traces">Traces</a></nav>
+</header>
+<main class="wrap">
+  <div class="head"><h1 id="title"></h1><p id="subtitle"></p></div>
+  <section class="card" id="settings">
+    <div class="picks" id="picks"></div>
+    <div class="form">
+      <div id="variantBox"><label for="variant">Variant</label><select id="variant"></select></div>
+      <div><label for="size">Input size</label><select id="size"></select></div>
+      <div><label for="capacity">Capacity</label><select id="capacity"></select></div>
+      <div><label for="block">Block size</label><select id="block"></select></div>
+      <div><label for="assoc">Organization</label><select id="assoc"></select></div>
+      <div><label for="policy">Replacement</label><select id="policy"></select></div>
+    </div>
+  </section>
+  <p id="status" role="status"></p>
+
+  <div data-page="run">
+    <section class="card run-bar"><p class="hint">Run one workload on one cache.</p><button class="go" id="run">Run simulation</button></section>
+    <div id="runOut"></div>
+  </div>
+  <div data-page="graphs" hidden>
+    <section class="card run-bar"><p class="hint">Four experiments: each graph changes one setting and keeps the rest.</p><button class="go" id="graphs">Draw graphs</button></section>
+    <div id="graphsOut"></div>
+  </div>
+  <div data-page="compare" hidden>
+    <section class="card run-bar"><p class="hint" id="pairText"></p><button class="go" id="compare">Compare now</button></section>
+    <div id="compareOut"></div>
+  </div>
+  <div data-page="traces" hidden>
+    <section class="card"><h2>Download this workload's trace</h2><a class="ghost" id="download">Download trace</a></section>
+    <section class="card"><h2>Simulate your own trace file</h2>
+      <p class="hint">Uses the cache settings above. Hex needs 0x; other numbers are decimal.</p>
+      <input type="file" id="file" accept=".txt,.trace" style="max-width:360px"> <button class="go" id="upload">Simulate file</button></section>
+    <div id="tracesOut"></div>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let O=null, workload="matmul", version=0;
+const ICONS={matmul:["01","ijk vs ikj loops"],traversal:["02","Sequential vs pointer chasing"],search:["03","Scan vs halving"],bfs:["04","Matrix vs list graph"]};
+const PAGES={run:["Workloads","Run one program on one cache and read its hits and misses."],graphs:["Graphs","See how each cache setting changes the hit rate."],
+  compare:["Compare","Two ways of doing the same task, on the same input and cache."],traces:["Traces","Download a workload trace or simulate your own file."]};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const num=n=>n.toLocaleString("en-US"), pct=r=>(r*100).toFixed(2)+"%";
+const fill=(id,pairs,sel)=>{ $(id).innerHTML=pairs.map(([v,t])=>`<option value="${v}">${t}</option>`).join(""); if(sel!==undefined) $(id).value=sel; };
+const params=()=>({workload,variant:$("variant").value,size:+$("size").value,capacity:+$("capacity").value,
+  block:+$("block").value,assoc:+$("assoc").value,policy:$("policy").value});
+
+function reset(){                       // settings changed: remove old results
+  version++; ["runOut","graphsOut","compareOut","tracesOut"].forEach(i=>$(i).innerHTML=""); $("status").textContent="";
+  $("download").href="/api/trace.txt?"+new URLSearchParams({workload,variant:$("variant").value,size:$("size").value});
+}
+function choose(key){
+  workload=key; const w=O.catalogue[key];
+  fill("variant",Object.entries(w.variants));
+  fill("size",w.sizes.map(n=>[n,`${w.size_name} = ${num(n)}`]));
+  $("pairText").textContent=`${w.variants[w.pair[0]]} against ${w.variants[w.pair[1]]}: same input, same cache.`;
+  [...$("picks").children].forEach(b=>b.classList.toggle("on",b.dataset.key===key));
+  reset();
+}
+function showTab(name){
+  if(!document.querySelector(`[data-page="${name}"]`)) name="run";
+  document.querySelectorAll("[data-page]").forEach(d=>d.hidden=d.dataset.page!==name);
+  document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("on",b.dataset.tab===name));
+  $("variantBox").hidden=name==="compare";
+  [$("title").textContent,$("subtitle").textContent]=PAGES[name];
+  document.title=PAGES[name][0]+" · Cache Simulator";
+}
+async function api(path,body){
+  const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const j=await r.json(); if(!r.ok) throw new Error(j.error||"Request failed"); return j;
+}
+async function task(path,body,out,draw){
+  const mine=version, buttons=document.querySelectorAll(".go,.pick"), st=$("status");
+  buttons.forEach(b=>b.disabled=true); st.className=""; st.textContent="Running… large inputs take a few seconds.";
+  try{ const j=await api(path,body); if(mine===version){ draw(j); st.textContent=""; } }
+  catch(e){ $(out).innerHTML=""; st.className="err"; st.textContent=e.message; }
+  finally{ buttons.forEach(b=>b.disabled=false); }
+}
+const table=(head,rows)=>`<div class="scroll"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+const kpis=s=>`<div class="kpis">${[["Accesses",num(s.accesses),""],["Hits",num(s.hits),"g"],["Misses",num(s.misses),"r"],["Hit rate",pct(s.hit_rate),"g"],["Miss rate",pct(s.miss_rate),"r"]]
+  .map(([k,v,c])=>`<div class="kpi ${c}"><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
+
+function chart(points,line){            // hit rate on a fixed 0-100% axis
+  const W=520,H=250,L=42,B=30,T=22,step=(W-L)/points.length,y=v=>T+(1-v)*(H-T-B),x=i=>L+i*step+step/2;
+  let s=[0,.25,.5,.75,1].map(v=>`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#e2e7f1"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#66708a">${v*100}%</text>`).join("");
+  if(line) s+=`<polyline fill="none" stroke="#1f4fbf" stroke-width="3" points="${points.map((p,i)=>x(i)+","+y(p.hit_rate)).join(" ")}"/>`;
+  points.forEach((p,i)=>{
+    const tip=`<title>${esc(p.label)}: ${pct(p.hit_rate)}</title>`, bw=Math.min(46,step*.62);
+    s+=line?`<circle cx="${x(i)}" cy="${y(p.hit_rate)}" r="5" fill="#1f4fbf">${tip}</circle>`
+           :`<rect x="${x(i)-bw/2}" y="${y(p.hit_rate)}" width="${bw}" height="${H-B-y(p.hit_rate)}" rx="5" fill="#1f4fbf">${tip}</rect>`;
+    s+=`<text x="${x(i)}" y="${y(p.hit_rate)-9}" text-anchor="middle" font-size="${points.length>7?9:11}" font-weight="700">${(p.hit_rate*100).toFixed(1)}</text>`+
+       `<text x="${x(i)}" y="${H-10}" text-anchor="middle" font-size="11">${esc(p.label)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Hit rate chart">${s}</svg>`;
+}
+function saveCSV(name,rows){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n")],{type:"text/csv"}));
+  a.download=name; a.click(); URL.revokeObjectURL(a.href);
+}
+
+$("run").onclick=()=>task("/api/workload",params(),"runOut",j=>{
+  $("runOut").innerHTML=`<section class="card"><h2>Result</h2>${kpis(j.stats)}<p class="hint">Trace: ${esc(j.note)}. ${num(j.stats.num_sets)} sets, ${j.stats.index_bits} index bits, ${j.stats.offset_bits} offset bits.</p></section>
+  <section class="card"><h2>First 50 accesses</h2>${table(["Address","R/W","Tag","Set","Offset"],j.preview.map(a=>[a.address,a.op,a.tag,a.index,a.offset]))}</section>`;
+});
+$("graphs").onclick=()=>{ const p=params(); task("/api/graphs",p,"graphsOut",j=>{
+  $("graphsOut").innerHTML=`<div class="two">${j.charts.map((c,i)=>`<section class="card"><h2>${c.title}</h2>${chart(c.points,i===1||i===2)}
+    ${table(["Setting","Hits","Misses","Hit rate"],c.points.map(x=>[x.label,num(x.hits),num(x.misses),pct(x.hit_rate)]))}</section>`).join("")}</div>
+    <p class="hint">Trace: ${esc(j.note)}.</p><button class="ghost" id="csvG">Download CSV</button>`;
+  $("csvG").onclick=()=>saveCSV(`${p.workload}_${p.variant}_${p.size}_graphs.csv`,[["experiment","setting","accesses","hits","misses","hit_rate"],
+    ...j.charts.flatMap(c=>c.points.map(x=>[c.title,x.label,x.accesses,x.hits,x.misses,x.hit_rate.toFixed(6)]))]);
+}); };
+$("compare").onclick=()=>{ const p=params(); task("/api/compare",p,"compareOut",j=>{
+  const [a,b]=j.rows, most=Math.max(a.misses,b.misses)||1, win=a.misses===b.misses?null:(a.misses<b.misses?a:b);
+  $("compareOut").innerHTML=`<section class="card"><h2>Verdict</h2><b>${win?`${esc(win.name)} wins: fewer misses (${num(win.misses)} against ${num((win===a?b:a).misses)}).`:"Both have the same number of misses."}</b>
+    <p class="hint">Misses decide, because the two variants can make different numbers of accesses.</p></section>
+  <div class="two">${j.rows.map(r=>`<section class="card ${r===win?"win":""}"><h2>${esc(r.name)}${r===win?'<span class="badge">FEWER MISSES</span>':""}</h2>
+    <div class="big">${pct(r.hit_rate)}</div><div class="hint">hit rate</div><div class="meter"><i style="width:${r.hit_rate*100}%"></i></div>
+    <b>${num(r.misses)}</b> misses<div class="meter r"><i style="width:${r.misses/most*100}%"></i></div>
+    <b>${num(r.accesses)}</b> accesses, <b>${num(r.hits)}</b> hits<p class="hint">${esc(r.note)}</p></section>`).join("")}</div>
+  <button class="ghost" id="csvC">Download CSV</button>`;
+  $("csvC").onclick=()=>saveCSV(`${p.workload}_${p.size}_compare.csv`,[["variant","accesses","hits","misses","hit_rate"],...j.rows.map(r=>[r.name,r.accesses,r.hits,r.misses,r.hit_rate.toFixed(6)])]);
+}); };
+$("upload").onclick=async()=>{
+  const f=$("file").files[0], out=$("tracesOut");
+  if(!f){ out.innerHTML='<p class="err">Choose a file first.</p>'; return; }
+  if(f.size>30e6){ out.innerHTML='<p class="err">File is over 30 MB. Use cache_sim.py for it.</p>'; return; }
+  const body={...params(),text:await f.text()};
+  task("/api/upload",body,"tracesOut",j=>{ out.innerHTML=`<section class="card"><h2>${esc(f.name)}</h2>${kpis(j.stats)}</section>`; });
+};
+(async()=>{
+  O=await (await fetch("/api/options")).json();
+  $("picks").innerHTML=Object.entries(O.catalogue).map(([k,w])=>`<button class="pick" data-key="${k}"><i>WORKLOAD ${ICONS[k][0]}</i><b>${w.label}</b><span>${ICONS[k][1]}</span></button>`).join("");
+  [...$("picks").children].forEach(b=>b.onclick=()=>choose(b.dataset.key));
+  window.addEventListener("hashchange",()=>showTab(location.hash.slice(1)));
+  fill("capacity",O.capacities.map(c=>[c,c/1024+" KB"]),32768);
+  fill("block",O.blocks.map(b=>[b,b+" B"]),32);
+  fill("assoc",O.assocs.map(a=>[a,a===1?"Direct-mapped":a===0?"Fully associative":a+"-way"]),4);
+  fill("policy",O.policies.map(p=>[p,p]));
+  $("settings").addEventListener("change",reset);
+  choose(workload); showTab(location.hash.slice(1));
+})();
+</script>
+</body>
+</html>

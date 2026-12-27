@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cache Simulator</title>
+<style>
+:root{
+  --navy:#14213d; --navy2:#1f3a68; --accent:#2f6fed; --accent-soft:#eaf1ff;
+  --bg:#eef1f6; --card:#ffffff; --line:#e1e6ef; --text:#1c2536; --muted:#6a7488;
+  --hit:#13845a; --hit-bg:#e6f6ee; --miss:#c4361f; --miss-bg:#fdeeea;
+  --tagc:#2f6fed; --idxc:#b7791f; --offc:#0f8a82;
+  --shadow:0 1px 2px rgba(20,33,61,.05),0 8px 24px rgba(20,33,61,.08);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,Arial,sans-serif;display:flex;flex-direction:column}
+/* ---------- grid ---------- */
+.grid{flex:1;min-height:0;display:grid;gap:16px;padding:16px 24px 18px;
+  grid-template-columns:320px minmax(0,1fr) 450px;
+  grid-template-rows:auto auto minmax(0,1fr);
+  grid-template-areas:"ctrl stats log" "ctrl now log" "ctrl cache log"}
+.ctrl{grid-area:ctrl}.stats{grid-area:stats}.now{grid-area:now}.cachec{grid-area:cache}.logc{grid-area:log}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;min-height:0;min-width:0}
+.card h2{flex:none;margin:0 0 12px;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--navy2);
+  display:flex;align-items:center;gap:9px}
+.card h2::before{content:"";width:4px;height:14px;border-radius:2px;background:var(--accent)}
+.card h2 small{margin-left:auto;font-size:11.5px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted)}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px;font-weight:600}
+select,input,textarea{width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:#f8fafd;color:var(--text);font:inherit;outline:none;
+  transition:border-color .15s,box-shadow .15s,background .15s}
+select:focus,input:focus,textarea:focus{border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(47,111,237,.15)}
+textarea{font-family:Consolas,ui-monospace,monospace;font-size:13px;resize:none;flex:1;min-height:120px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{font:inherit;font-weight:600;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--navy2);padding:7px 13px;border-radius:9px;
+  transition:transform .12s,box-shadow .15s,border-color .15s,background .15s}
+button:hover:not(:disabled){border-color:var(--accent);background:var(--accent-soft);transform:translateY(-1px);box-shadow:0 4px 12px rgba(47,111,237,.15)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.primary{background:linear-gradient(135deg,var(--accent),#1f55c4);border-color:transparent;color:#fff;box-shadow:0 6px 16px rgba(47,111,237,.35);flex:1}
+button.primary:hover:not(:disabled){background:linear-gradient(135deg,#3b7bff,#2560d8)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.presets button{font-size:12px;padding:4px 10px;border-radius:20px;background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.err{display:none;margin-top:10px;padding:8px 11px;border-radius:9px;background:var(--miss-bg);color:var(--miss);font-size:13px;border:1px solid #f5c6bd}
+/* ---------- stats ---------- */
+.statwrap{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:center}
+.ring{position:relative;width:104px;height:104px}
+.ring svg{transform:rotate(-90deg)}
+.ring .bgc{stroke:#e8edf6}
+.ring .fg{stroke:var(--accent);transition:stroke-dashoffset .5s cubic-bezier(.2,.8,.2,1)}
+.ring .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring b{font-size:17px;font-weight:800;color:var(--navy)}.ring span{font-size:9.5px;color:var(--muted);letter-spacing:.1em;font-weight:600}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{border-radius:10px;padding:7px 12px;background:#f8fafd;border:1px solid var(--line);border-left:4px solid var(--navy2);display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.tile.h{border-left-color:var(--hit)}.tile.m{border-left-color:var(--miss)}.tile.r{border-left-color:var(--accent)}
+.tile b{font-size:19px;font-weight:800;color:var(--navy)}
+.tile.h b{color:var(--hit)}.tile.m b{color:var(--miss)}
+.tile span{white-space:nowrap;font-size:10.5px;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;font-weight:600}
+.timeline{display:flex;flex-wrap:wrap;gap:3px;margin-top:12px;max-height:38px;overflow:auto;padding:2px;min-height:17px}
+.timeline i{width:12px;height:12px;border-radius:3px;background:#e3e8f1;cursor:pointer}
+.timeline i:hover{transform:scale(1.3)}
+.timeline i.h{background:#5fc49a}.timeline i.m{background:#ee8a76}
+.timeline i.cur{outline:2px solid var(--navy);outline-offset:1px}
+.pos{font-size:12px;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+/* ---------- current access ---------- */
+.nowtop{display:flex;align-items:center;gap:10px;min-height:34px;flex-wrap:wrap}
+.addr{font:800 20px Consolas,ui-monospace,monospace;color:var(--navy)}
+.verdict{padding:3px 14px;border-radius:8px;font-weight:800;font-size:13.5px;letter-spacing:.1em;border:1px solid;animation:pop .3s cubic-bezier(.3,1.5,.5,1)}
+.verdict.hit{background:var(--hit-bg);color:var(--hit);border-color:#a9dcc3}
+.verdict.miss{background:var(--miss-bg);color:var(--miss);border-color:#f1b8ac}
+@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+.bits{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0;min-height:50px}
+.seg{border:1px solid;border-radius:9px;padding:5px 11px;text-align:center}
+.seg code{display:block;font:800 15px Consolas,ui-monospace,monospace;letter-spacing:.06em;word-break:break-all}
+.seg small{font-size:9.5px;letter-spacing:.12em;font-weight:700;opacity:.85}
+.seg.t{color:var(--tagc);border-color:#c9daf9;background:#f1f6ff}
+.seg.i{color:var(--idxc);border-color:#efd9ad;background:#fff8e8}
+.seg.o{color:var(--offc);border-color:#b7e3df;background:#ecfaf8}
+.facts{display:flex;flex-wrap:wrap;gap:6px}
+.facts span{font-size:12.5px;padding:2px 10px;border-radius:6px;background:#f1f4fa;border:1px solid var(--line);color:#33415c}
+.facts b{color:var(--navy)}
+.facts .bad{background:var(--miss-bg);border-color:#f5c6bd;color:var(--miss)}
+/* ---------- cache grid ---------- */
+.cachewrap{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px;background:#f8fafd}
+.set{display:flex;align-items:center;gap:10px;padding:4px 8px;border-radius:8px}
+.set.cur{background:var(--accent-soft)}
+.set .lbl{width:54px;flex:none;font:12px Consolas,monospace;color:var(--muted)}
+.set.cur .lbl{color:var(--accent);font-weight:800}
+.ways{display:flex;flex-wrap:wrap;gap:6px}
+.way{min-width:78px;text-align:center;padding:4px 9px;border-radius:7px;font:12.5px Consolas,monospace;background:#eef1f7;color:#a2abbd;border:1px solid #e3e8f1}
+.way.full{background:#fff;color:var(--text);border-color:#cdd5e3;box-shadow:0 1px 2px rgba(20,33,61,.06)}
+.way.hit{background:var(--hit-bg);color:var(--hit);border-color:var(--hit);font-weight:800;animation:flashG .8s}
+.way.miss{background:var(--miss-bg);color:var(--miss);border-color:var(--miss);font-weight:800;animation:flashR .8s}
+@keyframes flashG{0%{transform:scale(1.2);box-shadow:0 0 0 4px rgba(19,132,90,.3)}100%{transform:scale(1);box-shadow:0 0 0 0 rgba(19,132,90,0)}}
+@keyframes flashR{0%{transform:scale(1.2);box-shadow:0 0 0 4px rgba(196,54,31,.3)}100%{transform:scale(1);box-shadow:0 0 0 0 rgba(196,54,31,0)}}
+/* ---------- log ---------- */
+.logwrap{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th{position:sticky;top:0;background:var(--navy2);text-align:left;color:#dbe5ff;font-weight:600;padding:8px 8px;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase}
+td{padding:5px 8px;border-bottom:1px solid #edf0f6;font-family:Consolas,ui-monospace,monospace;white-space:nowrap}
+tbody tr:nth-child(even) td{background:#fafbfe}
+tr.cur td{background:var(--accent-soft)!important}
+tr.future td{opacity:.35}
+.chip{padding:1px 9px;border-radius:6px;font:800 10.5px "Segoe UI",Arial,sans-serif;letter-spacing:.05em}
+.chip.hit{background:var(--hit-bg);color:var(--hit)}.chip.miss{background:var(--miss-bg);color:var(--miss)}
+::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:#cdd5e3;border-radius:6px}
+
+/* ---------- one-screen layout on desktops ---------- */
+@media (min-width:1280px) and (min-height:640px){ body{height:100vh;overflow:hidden} .ctrl{overflow:auto} }
+/* ---------- stacked layouts (small screens): page scrolls ---------- */
+@media (max-width:1279px), (max-height:639px){
+  html,body{height:auto}
+  .grid{grid-template-columns:320px minmax(0,1fr);grid-template-rows:auto;
+    grid-template-areas:"ctrl stats" "ctrl now" "ctrl cache" "log log"}
+  .cachewrap{max-height:340px;flex:none}.logwrap{max-height:340px;flex:none}
+}
+@media (max-width:820px){
+  .grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"ctrl" "stats" "now" "cache" "log"}
+  .statwrap{grid-template-columns:1fr;justify-items:center}.tiles{width:100%}
+}
+.ctrl{overflow:auto}
+/* formal finish */
+.card{border-radius:12px}
+.card h2{letter-spacing:.09em;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.card h2::before{background:var(--gold)}
+button{border-radius:8px}button:hover:not(:disabled){transform:none}
+button.primary,button.primary:hover:not(:disabled){background:var(--accent);box-shadow:none}
+button.primary:hover:not(:disabled){background:#183f9b}
+.presets button{border-radius:6px;border-color:#cfdaf3}
+textarea{min-height:84px}
+</style>
+<link rel="stylesheet" href="/theme.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="/"><span class="mark"><i></i><i></i><i></i><i></i></span><span><b>Cache Simulator</b><small>Computer Organization &amp; Assembly</small></span></a>
+  <nav><a href="/" class="on">Simulator</a><a href="/workloads#run">Workloads</a><a href="/workloads#graphs">Graphs</a><a href="/workloads#compare">Compare</a><a href="/workloads#traces">Traces</a></nav>
+</header>
+
+<main class="grid">
+  <section class="card ctrl">
+    <h2>Cache settings</h2>
+    <div class="row">
+      <div><label for="capacity">Capacity (bytes)</label><input id="capacity" type="number" value="64" min="1"></div>
+      <div><label for="block">Block size (bytes)</label><input id="block" type="number" value="16" min="1"></div>
+    </div>
+    <div class="row" style="grid-template-columns:1.35fr 1fr">
+      <div><label for="assoc">Organization</label>
+        <select id="assoc"><option value="1">Direct-mapped</option><option value="2">2-way</option>
+          <option value="4">4-way</option><option value="8">8-way</option><option value="0">Fully associative</option></select></div>
+      <div><label for="policy">Replacement</label>
+        <select id="policy"><option>LRU</option><option>FIFO</option><option>RANDOM</option></select></div>
+    </div>
+
+    <h2 style="margin-top:20px">Addresses</h2>
+    <div class="presets" id="presets"></div>
+    <textarea id="addresses" spellcheck="false" placeholder="0x00 0x04 0x40&#10;R 0x100&#10;W 0x104"></textarea>
+    <label for="base" title="How to read numbers written without 0x, e.g. 26 or 1A">Plain numbers (no 0x) are</label>
+    <select id="base" title="How to read numbers written without 0x, e.g. 26 or 1A"><option value="decimal">Decimal</option><option value="hex">Hex</option></select>
+    <div class="err" id="err"></div>
+    <div class="btns"><button class="primary" id="run">Run simulation</button><button id="reset">Reset</button></div>
+  </section>
+
+  <section class="card stats">
+    <h2>Statistics</h2>
+    <div class="statwrap">
+      <div class="ring">
+        <svg width="104" height="104" viewBox="0 0 140 140">
+          <circle class="bgc" cx="70" cy="70" r="58" fill="none" stroke-width="13"/>
+          <circle class="fg" id="ringFg" cx="70" cy="70" r="58" fill="none" stroke-width="13" stroke-linecap="round"/>
+        </svg>
+        <div class="mid"><b id="sHrPct">0.00%</b><span>HIT RATE</span></div>
+      </div>
+      <div class="tiles">
+        <div class="tile r"><span>Accesses</span><b id="sAcc">0</b></div>
+        <div class="tile h"><span>Hits</span><b id="sHit">0</b></div>
+        <div class="tile m"><span>Misses</span><b id="sMiss">0</b></div>
+        <div class="tile m"><span>Miss rate</span><b id="sMr">0.00%</b></div>
+      </div>
+    </div>
+    <div class="timeline" id="timeline"></div>
+    <div class="btns">
+      <button id="prev" disabled>&#9664; Back</button>
+      <button id="next" disabled>Step &#9654;</button>
+      <button id="play" disabled>&#9654;&#9654; Play</button>
+      <button id="end" disabled>Skip to end</button>
+      <span class="pos" id="pos"></span>
+    </div>
+  </section>
+
+  <section class="card now">
+    <h2>Current access</h2>
+    <div class="nowtop"><span class="addr" id="nowTxt">&mdash;</span><span class="verdict" id="verdict" style="display:none"></span><div class="facts" id="facts"></div></div>
+    <div class="bits" id="bits"></div>
+  </section>
+
+  <section class="card cachec">
+    <h2>Cache contents <small id="geom"></small></h2>
+    <div class="cachewrap" id="cache"></div>
+  </section>
+
+  <section class="card logc">
+    <h2>Access log</h2>
+    <div class="logwrap"><table><thead><tr><th>#</th><th>Access</th><th>Set</th><th>Tag</th><th>Result</th><th>Evicted</th></tr></thead>
+    <tbody id="log"></tbody></table></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const CIRC = 2 * Math.PI * 58;
+const FIT = window.matchMedia("(min-width:1280px) and (min-height:640px)");
+let data = null, pos = 0, timer = null;
+
+const PRESETS = [
+  {name:"Sequential", cap:64, blk:16, assoc:1, pol:"LRU",
+   tip:"Spatial locality: consecutive 4-byte addresses. One miss loads a whole block, so the next accesses in that block are hits.",
+   addr:"0x00 0x04 0x08 0x0C 0x10 0x14 0x18 0x1C 0x20 0x24 0x28 0x2C"},
+  {name:"Conflict", cap:64, blk:16, assoc:1, pol:"LRU",
+   tip:"0x00 and 0x40 map to the same set, so in a direct-mapped cache they keep evicting each other. Try 2-way.",
+   addr:"0x00 0x40 0x00 0x40 0x00 0x40"},
+  {name:"LRU vs FIFO", cap:32, blk:16, assoc:0, pol:"LRU",
+   tip:"Pattern A B A C A in a 2-block cache: LRU gives 2 hits, FIFO gives 1. Change the replacement policy and compare.",
+   addr:"0x00 0x10 0x00 0x20 0x00"},
+  {name:"Stride", cap:256, blk:16, assoc:1, pol:"LRU",
+   tip:"Addresses 256 bytes apart (like walking down a matrix column) all land in the same set.",
+   addr:"0x1000 0x1100 0x1200 0x1300 0x1400 0x1500 0x1600 0x1700 0x1000 0x1100 0x1200 0x1300"},
+  {name:"Mixed", cap:256, blk:16, assoc:1, pol:"LRU",
+   tip:"Sequential + repeated + strided accesses, reads/writes and large 32-bit addresses.",
+   addr:"0x1000 0x1004 0x1008 0x100C 0x1010 0x1014 0x1018 0x101C 0x1020 0x1024 0x1028 0x102C 0x1030 0x1034 0x1038 0x103C\n0x1000 0x1004 0x1008 0x100C\n0x2000 0x2100 0x2200 0x2300 0x2400 0x2500 0x2600 0x2700 0x2000 0x2100 0x2200 0x2300\nR 0x3000\nW 0x3004\nR 0x3008\nW 0x300C\n0x7FFF0000 0x7FFF0004 0xDEADBEEF 0x00ABCDEF 0x1000"},
+];
+PRESETS.forEach(p=>{
+  const b=document.createElement("button"); b.textContent=p.name; b.title=p.tip;
+  b.onclick=()=>{ $("capacity").value=p.cap; $("block").value=p.blk; $("assoc").value=p.assoc;
+    $("policy").value=p.pol; $("addresses").value=p.addr; $("base").value="decimal"; run(); };
+  $("presets").appendChild(b);
+});
+
+function showErr(m){ const e=$("err"); e.textContent=m; e.style.display=m?"block":"none"; }
+
+async function run(){
+  stop(); showErr("");
+  const body={capacity:+$("capacity").value, block:+$("block").value, assoc:+$("assoc").value,
+    policy:$("policy").value, addresses:$("addresses").value, base:$("base").value};
+  try{
+    const r=await fetch("/api/simulate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const j=await r.json();
+    if(!r.ok){ showErr(j.error||"Something went wrong"); return; }
+    data=j; pos=0; buildTimeline(); render();
+  }catch(e){ showErr("Cannot reach the server. Start it with: python ui_server.py"); }
+}
+
+function buildTimeline(){
+  const t=$("timeline"); t.innerHTML="";
+  data.steps.forEach((s,i)=>{ const d=document.createElement("i"); d.title=`#${s.n}  ${s.address}`;
+    d.onclick=()=>{ stop(); pos=i+1; render(); }; t.appendChild(d); });
+}
+
+function stateAt(k){
+  const sets=Array.from({length:data.config.num_sets},()=>[]);
+  for(let i=0;i<k;i++){ const s=data.steps[i]; sets[s.index]=s.set_after; }
+  return sets;
+}
+
+function centerIn(box,el){               // scroll only inside the box so the current row stays in view
+  const b=box.getBoundingClientRect(), r=el.getBoundingClientRect();
+  box.scrollTop+=(r.top-b.top)-(b.height-r.height)/2;
+}
+
+function pct(n,d){ return d?(Math.round(n*10000/d)/100):0; }   // percentage rounded to 2 decimals
+
+function render(){
+  if(!data) return;
+  const c=data.config, k=pos, steps=data.steps, total=steps.length;
+  let hits=0; for(let i=0;i<k;i++) if(steps[i].hit) hits++;
+  const miss=k-hits, hitPct=pct(hits,k), missPct=k?Math.round((100-hitPct)*100)/100:0;   // always sums to 100
+  $("sAcc").textContent=k; $("sHit").textContent=hits; $("sMiss").textContent=miss;
+  $("sMr").textContent=missPct.toFixed(2)+"%"; $("sHrPct").textContent=hitPct.toFixed(2)+"%";
+  $("ringFg").style.strokeDashoffset=CIRC*(1-(k?hits/k:0));
+  $("pos").textContent=`${k} / ${total}`;
+  $("prev").disabled=k===0; $("next").disabled=k===total; $("end").disabled=k===total; $("play").disabled=false;
+  if(k===total) stop();
+
+  [...$("timeline").children].forEach((d,i)=>{ d.className= i<k ? (steps[i].hit?"h":"m") : ""; if(i===k-1) d.classList.add("cur"); });
+
+  const org=c.assoc===1?"direct-mapped":(c.num_sets===1?"fully associative":c.assoc+"-way");
+  $("geom").textContent=`${c.capacity} B \u00b7 ${c.block} B blocks \u00b7 ${org} \u00b7 ${c.num_sets} set${c.num_sets>1?"s":""}${c.policy==="DIRECT"?"":" \u00b7 "+c.policy}`;
+
+  const cur=k?steps[k-1]:null, v=$("verdict");
+  if(cur){
+    $("nowTxt").textContent=`${cur.op} ${cur.address}`;
+    v.style.display=""; v.textContent=cur.hit?"HIT":"MISS"; v.className="verdict "+(cur.hit?"hit":"miss");
+    $("bits").innerHTML=`<div class="seg t"><code>${cur.bits.tag}</code><small>TAG</small></div>`+
+      (cur.bits.index?`<div class="seg i"><code>${cur.bits.index}</code><small>INDEX</small></div>`:"")+
+      (cur.bits.offset?`<div class="seg o"><code>${cur.bits.offset}</code><small>OFFSET</small></div>`:"");
+    $("facts").innerHTML=`<span>Block <b>${cur.block}</b></span><span>Set <b>${cur.index}</b></span><span>Tag <b>${cur.tag}</b></span>`+
+      (cur.hit?"":`<span class="bad">${cur.reason==="cold"?"Cold miss":"Conflict/capacity miss"}</span>`)+
+      (cur.evicted!==null?`<span class="bad">Evicted <b>${cur.evicted}</b></span>`:"");
+  } else {
+    $("nowTxt").textContent="\u2014"; v.style.display="none"; $("bits").innerHTML=""; $("facts").innerHTML="";
+  }
+
+  const sets=stateAt(k), box=$("cache"); box.innerHTML=""; let curSetRow=null, curLogRow=null;
+  sets.forEach((tags,si)=>{
+    const row=document.createElement("div"); row.className="set"+(cur&&cur.index===si?" cur":"");
+    const lb=document.createElement("div"); lb.className="lbl"; lb.textContent="set "+si; row.appendChild(lb);
+    const ways=document.createElement("div"); ways.className="ways";
+    for(let w=0;w<c.assoc;w++){
+      const d=document.createElement("div"); d.className="way";
+      if(w<tags.length){ d.textContent=tags[w]; d.classList.add("full");
+        if(cur&&cur.index===si&&tags[w]===cur.tag) d.classList.add(cur.hit?"hit":"miss");
+      } else d.textContent="\u2014";
+      ways.appendChild(d);
+    }
+    row.appendChild(ways); box.appendChild(row);
+    if(cur&&cur.index===si) curSetRow=row;
+  });
+
+  const tb=$("log"); tb.innerHTML="";
+  steps.forEach((s,i)=>{
+    const tr=document.createElement("tr");
+    if(i===k-1) tr.className="cur"; else if(i>=k) tr.className="future";
+    tr.innerHTML=`<td>${s.n}</td><td>${s.op} ${s.address}</td><td>${s.index}</td><td>${s.tag}</td>`+
+      `<td>${i<k?`<span class="chip ${s.hit?"hit":"miss"}" title="${s.hit?"":(s.reason==="cold"?"Cold miss":"Conflict/capacity miss")}">${s.hit?"HIT":"MISS"}</span>`:"\u2014"}</td>`+
+      `<td>${i<k&&s.evicted!==null?s.evicted:"\u2014"}</td>`;
+    tb.appendChild(tr);
+    if(i===k-1) curLogRow=tr;
+  });
+
+  // follow the current access: inside the panels on a big screen, down to the table on a small one
+  if(FIT.matches){
+    if(curSetRow) centerIn(box,curSetRow);
+    if(curLogRow) centerIn(tb.parentElement.parentElement,curLogRow);
+  } else {
+    if(curSetRow&&sets.length>8) curSetRow.scrollIntoView({block:"center"});
+    if(curLogRow) curLogRow.scrollIntoView({block:"center"});
+  }
+}
+
+function stop(){ if(timer){clearInterval(timer);timer=null;} $("play").innerHTML="&#9654;&#9654; Play"; }
+function play(){
+  if(timer){stop();return;} if(!data) return;
+  if(pos>=data.steps.length) pos=0;
+  $("play").innerHTML="&#10074;&#10074; Pause";
+  timer=setInterval(()=>{ if(pos<data.steps.length){pos++;render();} else stop(); },600);
+}
+$("run").onclick=run; $("play").onclick=play;
+$("next").onclick=()=>{ if(data&&pos<data.steps.length){pos++;render();} };
+$("prev").onclick=()=>{ if(data&&pos>0){pos--;render();} };
+$("end").onclick=()=>{ if(data){stop();pos=data.steps.length;render();} };
+$("reset").onclick=()=>{ stop(); data=null; pos=0; ["prev","next","play","end"].forEach(i=>$(i).disabled=true);
+  $("addresses").value=""; showErr(""); ["sAcc","sHit","sMiss"].forEach(i=>$(i).textContent=0);
+  $("sMr").textContent="0.00%"; $("sHrPct").textContent="0.00%"; $("ringFg").style.strokeDashoffset=CIRC;
+  $("timeline").innerHTML=""; $("pos").textContent=""; $("geom").textContent=""; $("nowTxt").textContent="\u2014";
+  $("verdict").style.display="none"; $("bits").innerHTML=""; $("facts").innerHTML=""; $("cache").innerHTML=""; $("log").innerHTML=""; };
+document.addEventListener("keydown",e=>{
+  const typing=["TEXTAREA","INPUT","SELECT"].includes(document.activeElement.tagName);
+  if(e.ctrlKey&&e.key==="Enter"){ run(); return; }
+  if(typing||!data) return;
+  if(e.key==="ArrowRight") $("next").click(); else if(e.key==="ArrowLeft") $("prev").click();
+  else if(e.key===" "){ e.preventDefault(); play(); }
+});
+$("addresses").value=PRESETS[0].addr;
+window.addEventListener("load",()=>run());       // show an example straight away
+$("ringFg").style.strokeDasharray=CIRC; $("ringFg").style.strokeDashoffset=CIRC;
+</script>
+<script>
+(function(){
+  const g=id=>document.getElementById(id);
+  const box=document.createElement("div"); box.style.margin="10px 0";
+  const btn=document.createElement("button"); btn.type="button"; btn.textContent="Compare LRU / FIFO / Random";
+  const out=document.createElement("div"); out.style.marginTop="8px";
+  box.append(btn,out); document.querySelector(".ctrl .btns").insertAdjacentElement("afterend",box);
+  const clear=()=>{out.textContent="";};          // never show results for old settings
+  document.querySelector(".ctrl").addEventListener("input",clear);
+  document.querySelector(".ctrl").addEventListener("click",e=>{ if(e.target!==btn&&e.target.closest("button")) clear(); });
+  btn.onclick=async()=>{
+    out.textContent="Comparing...";
+    try{
+      const res=[];
+      for(const policy of ["LRU","FIFO","RANDOM"]){
+        const r=await fetch("/api/simulate",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({capacity:+g("capacity").value,block:+g("block").value,assoc:+g("assoc").value,
+          policy,addresses:g("addresses").value,base:g("base").value})});
+        const d=await r.json(); if(!r.ok) throw new Error(d.error);
+        res.push({policy,...d.final,direct:d.config.assoc===1});
+      }
+      const best=Math.max(...res.map(x=>x.hit_rate));
+      const winners=res.filter(x=>x.hit_rate===best).map(x=>x.policy);
+      const pct=v=>(v*100).toFixed(2)+"%";
+      let h='<table style="width:100%;text-align:left"><tr><th>Policy</th><th>Hits</th><th>Misses</th><th>Hit rate</th><th>vs LRU</th></tr>';
+      res.forEach(x=>{const df=(x.hit_rate-res[0].hit_rate)*100;
+        h+=`<tr><td>${x.policy}</td><td>${x.hits}</td><td>${x.misses}</td><td>${pct(x.hit_rate)}</td><td>${df>0?"+":""}${df.toFixed(2)}</td></tr>`;});
+      h+="</table><p><b>"+(res[0].direct?"Direct-mapped: the replacement policy has no effect. Choose 2-way or higher.":
+        winners.length===3?"All three policies are equal here.":"Best here: "+winners.join(" and "))+"</b></p>";
+      out.innerHTML=h;
+    }catch(e){out.textContent=e.message;}
+  };
+})();
+</script>
+</body>
+</html>

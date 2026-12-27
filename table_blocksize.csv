@@ -1,0 +1,15 @@
+trace,16,32,64,128
+matmul_ijk_n32,0.888,0.898,0.916,0.92
+matmul_ijk_n64,0.485,0.487,0.488,0.488
+matmul_ikj_n32,0.973,0.986,0.993,0.997
+matmul_ikj_n64,0.915,0.957,0.979,0.989
+search_binary_n2000,0.805,0.825,0.836,0.819
+search_binary_n8000,0.644,0.649,0.651,0.63
+search_linear_n2000,0.826,0.913,0.956,0.978
+search_linear_n8000,0.755,0.877,0.939,0.969
+traversal_array_n16384,0.75,0.875,0.938,0.969
+traversal_array_n4096,0.75,0.875,0.938,0.969
+traversal_list-random_n16384,0.5,0.504,0.506,0.507
+traversal_list-random_n4096,0.5,0.517,0.524,0.526
+traversal_list-sequential_n16384,0.5,0.75,0.875,0.938
+traversal_list-sequential_n4096,0.5,0.75,0.875,0.938
